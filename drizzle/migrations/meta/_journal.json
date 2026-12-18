@@ -8,6 +8,13 @@
       "when": 1797622444693,
       "tag": "0000_create_monitor_contact_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797623216997,
+      "tag": "0001_add_contact_status_and_ai_analysis",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileText, Globe2, ListPlus, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  FileText,
+  Globe2,
+  ListPlus,
+  LoaderCircle,
+  Pencil,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import {
   AlertDialog,
@@ -17,16 +28,30 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
   addContactCustomField,
   editContactCustomField,
+  generateContactAIAnalysis,
   getContactProfile,
   removeContactCustomField,
+  saveContactCommercialStatus,
   saveContactNotes,
 } from "@/lib/contact-profile.functions";
-import type { ContactCustomField } from "@/lib/contact-profile";
+import {
+  contactCommercialStatuses,
+  type ContactAnalysisMessage,
+  type ContactCommercialStatus,
+  type ContactCustomField,
+} from "@/lib/contact-profile";
 import { cn } from "@/lib/utils";
 
 const inputClassName =
@@ -39,20 +64,35 @@ function formatEntryDate(value: string | null) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(date);
 }
 
+function formatAnalysisDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
 export function ContactProfilePanel({
   contactId,
   contactName,
+  messages,
   className,
   onClose,
+  onCommercialStatusChange,
 }: {
   contactId: string;
   contactName: string;
+  messages: ContactAnalysisMessage[];
   className?: string;
   onClose: () => void;
+  onCommercialStatusChange: (status: ContactCommercialStatus) => void;
 }) {
   const queryClient = useQueryClient();
   const queryKey = ["contact-profile", contactId];
   const getProfile = useServerFn(getContactProfile);
+  const saveCommercialStatus = useServerFn(saveContactCommercialStatus);
+  const generateAnalysis = useServerFn(generateContactAIAnalysis);
   const saveNotes = useServerFn(saveContactNotes);
   const addField = useServerFn(addContactCustomField);
   const editField = useServerFn(editContactCustomField);
@@ -73,9 +113,27 @@ export function ContactProfilePanel({
   });
   const profile = profileQuery.data;
 
+  useEffect(() => {
+    if (profile?.commercialStatus) onCommercialStatusChange(profile.commercialStatus);
+  }, [onCommercialStatusChange, profile?.commercialStatus]);
+
   const invalidateProfile = async () => {
     await queryClient.invalidateQueries({ queryKey });
   };
+
+  const commercialStatusMutation = useMutation({
+    mutationFn: (commercialStatus: ContactCommercialStatus) =>
+      saveCommercialStatus({ data: { contactId, commercialStatus } }),
+    onSuccess: async (_result, commercialStatus) => {
+      onCommercialStatusChange(commercialStatus);
+      await invalidateProfile();
+    },
+  });
+
+  const analysisMutation = useMutation({
+    mutationFn: () => generateAnalysis({ data: { contactId, contactName, messages } }),
+    onSuccess: invalidateProfile,
+  });
 
   const notesMutation = useMutation({
     mutationFn: (notes: string) => saveNotes({ data: { contactId, notes } }),
@@ -144,6 +202,8 @@ export function ContactProfilePanel({
     editMutation.mutate({ fieldId: editingId, name: editName, value: editValue });
   };
 
+  const analysisDate = profile?.aiAnalyzedAt ? formatAnalysisDate(profile.aiAnalyzedAt) : null;
+
   const originItems = profile
     ? [
         { label: "Plataforma", value: profile.origin.platform || "Não informado" },
@@ -206,6 +266,170 @@ export function ContactProfilePanel({
           </div>
         ) : (
           <>
+            <section
+              className="rounded-xl border bg-card p-4 shadow-xs"
+              aria-labelledby="commercial-status-title"
+            >
+              <div className="mb-3 flex items-center gap-2">
+                <BriefcaseBusiness className="size-4 text-primary" aria-hidden="true" />
+                <h3 id="commercial-status-title" className="text-xs font-semibold text-foreground">
+                  Situação do cliente
+                </h3>
+              </div>
+              <Select
+                value={
+                  commercialStatusMutation.isPending
+                    ? commercialStatusMutation.variables
+                    : (profile.commercialStatus ?? "")
+                }
+                disabled={commercialStatusMutation.isPending}
+                onValueChange={(value) => {
+                  const commercialStatus = contactCommercialStatuses.find(
+                    (status) => status === value,
+                  );
+                  if (!commercialStatus) return;
+                  commercialStatusMutation.reset();
+                  commercialStatusMutation.mutate(commercialStatus);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Situação do cliente"
+                  className="h-9 w-full rounded-lg bg-background text-xs shadow-none focus:ring-2 focus:ring-ring/20"
+                >
+                  <SelectValue placeholder="Selecione a situação" />
+                </SelectTrigger>
+                <SelectContent>
+                  {contactCommercialStatuses.map((status) => (
+                    <SelectItem key={status} value={status} className="text-xs">
+                      {status}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="mt-2 min-h-4" aria-live="polite">
+                {commercialStatusMutation.isPending ? (
+                  <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                    Salvando situação...
+                  </p>
+                ) : commercialStatusMutation.isError ? (
+                  <p className="text-[10px] leading-4 text-destructive" role="alert">
+                    Não foi possível salvar a situação. Tente novamente.
+                  </p>
+                ) : commercialStatusMutation.isSuccess ? (
+                  <p className="text-[10px] font-medium text-success">Situação salva.</p>
+                ) : null}
+              </div>
+            </section>
+
+            <section
+              className="rounded-xl border bg-card p-4 shadow-xs"
+              aria-labelledby="ai-analysis-title"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <h3 id="ai-analysis-title" className="text-xs font-semibold text-foreground">
+                    Análise da IA
+                  </h3>
+                </div>
+                {profile.aiAnalysis ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-1.5 text-[10px] text-primary hover:text-primary"
+                    disabled={analysisMutation.isPending}
+                    onClick={() => {
+                      analysisMutation.reset();
+                      analysisMutation.mutate();
+                    }}
+                  >
+                    {analysisMutation.isPending ? (
+                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="size-3.5" aria-hidden="true" />
+                    )}
+                    Atualizar
+                  </Button>
+                ) : null}
+              </div>
+
+              {analysisMutation.isPending && !profile.aiAnalysis ? (
+                <div className="mt-4 flex items-center gap-2 rounded-lg border bg-background px-3 py-4 text-[11px] text-muted-foreground">
+                  <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+                  Analisando o contato e a conversa...
+                </div>
+              ) : profile.aiAnalysis ? (
+                <div className="mt-4 space-y-4">
+                  <p className="text-xs leading-5 whitespace-pre-wrap text-foreground">
+                    {profile.aiAnalysis.summary}
+                  </p>
+                  <div>
+                    <h4 className="text-[9px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">
+                      Sinais observados
+                    </h4>
+                    <ul className="mt-2 space-y-2">
+                      {profile.aiAnalysis.signals.map((signal) => (
+                        <li key={signal} className="flex items-start gap-2 text-[11px] leading-4">
+                          <span
+                            className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                          />
+                          <span>{signal}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="rounded-lg bg-secondary p-3">
+                    <h4 className="text-[9px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">
+                      Próximo passo sugerido
+                    </h4>
+                    <p className="mt-1.5 text-[11px] leading-4 text-secondary-foreground">
+                      {profile.aiAnalysis.nextStep}
+                    </p>
+                  </div>
+                  {analysisDate && profile.aiAnalyzedAt ? (
+                    <time
+                      dateTime={profile.aiAnalyzedAt}
+                      className="block text-[9px] text-muted-foreground"
+                    >
+                      Analisado em {analysisDate}
+                    </time>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mt-3 rounded-lg border border-dashed px-3 py-4 text-center">
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    Nenhuma análise gerada para este contato.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 h-8 bg-background text-[11px]"
+                    onClick={() => {
+                      analysisMutation.reset();
+                      analysisMutation.mutate();
+                    }}
+                  >
+                    <Sparkles className="size-3.5" aria-hidden="true" />
+                    Gerar análise
+                  </Button>
+                </div>
+              )}
+
+              {analysisMutation.isPending && profile.aiAnalysis ? (
+                <p className="mt-3 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                  Atualizando análise...
+                </p>
+              ) : null}
+              {analysisMutation.isError ? (
+                <p className="mt-3 text-[10px] leading-4 text-destructive" role="alert">
+                  Não foi possível gerar a análise. Tente novamente.
+                </p>
+              ) : null}
+            </section>
+
             <section
               className="rounded-xl border bg-card p-4 shadow-xs"
               aria-labelledby="origin-title"

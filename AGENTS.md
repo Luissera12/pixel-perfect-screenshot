@@ -32,3 +32,4 @@ use the editor.
 ## Monitor contact profiles
 
 - Persist Monitor contact details through the Lovable Cloud server functions in `src/lib/contact-profile.*`; keep origin data separate from manual notes and custom fields so automatic data cannot overwrite manual edits.
+- Generate Monitor contact analyses only on user request through `@lovable.dev/ai-gateway` in server-only code, validate the structured result, and persist it separately from manual contact data.

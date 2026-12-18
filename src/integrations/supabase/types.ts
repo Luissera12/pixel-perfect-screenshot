@@ -52,6 +52,9 @@ export type Database = {
       }
       monitor_contact_details: {
         Row: {
+          ai_analysis: string | null
+          ai_analyzed_at: string | null
+          commercial_status: string | null
           contact_id: string
           created_at: string
           entered_at: string | null
@@ -65,6 +68,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_analysis?: string | null
+          ai_analyzed_at?: string | null
+          commercial_status?: string | null
           contact_id: string
           created_at?: string
           entered_at?: string | null
@@ -77,6 +83,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_analysis?: string | null
+          ai_analyzed_at?: string | null
+          commercial_status?: string | null
           contact_id?: string
           created_at?: string
           entered_at?: string | null

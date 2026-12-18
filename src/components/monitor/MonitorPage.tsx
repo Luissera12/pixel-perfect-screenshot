@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BellRing,
@@ -37,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { ContactCommercialStatus } from "@/lib/contact-profile";
 import { cn } from "@/lib/utils";
 
 type ConversationStatus = "open" | "waiting" | "closed";
@@ -58,7 +59,7 @@ type Conversation = {
   time: string;
   preview: string;
   phase: string;
-  commercialStatus: string;
+  commercialStatus: ContactCommercialStatus;
   score: string;
   signal: "Quente" | "Morno" | "Frio";
   owner: string;
@@ -593,6 +594,19 @@ export function MonitorPage({
   const [slaOverrides, setSlaOverrides] = useState<Record<string, boolean>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
   const [contactPanelOpen, setContactPanelOpen] = useState(false);
+  const [commercialStatusOverrides, setCommercialStatusOverrides] = useState<
+    Record<string, ContactCommercialStatus>
+  >({});
+
+  const handleCommercialStatusChange = useCallback(
+    (commercialStatus: ContactCommercialStatus) => {
+      setCommercialStatusOverrides((current) => {
+        if (current[selectedId] === commercialStatus) return current;
+        return { ...current, [selectedId]: commercialStatus };
+      });
+    },
+    [selectedId],
+  );
 
   const query = search.q ?? "";
   const status = search.status ?? "all";
@@ -612,11 +626,17 @@ export function MonitorPage({
     });
   }, [phase, query, status]);
 
-  const selectedConversation =
+  const selectedConversationBase =
     conversations.find((conversation) => conversation.id === selectedId) ?? conversations[0];
 
-  if (!selectedConversation) return null;
+  if (!selectedConversationBase) return null;
 
+  const selectedConversation = {
+    ...selectedConversationBase,
+    commercialStatus:
+      commercialStatusOverrides[selectedConversationBase.id] ??
+      selectedConversationBase.commercialStatus,
+  };
   const slaPaused = slaOverrides[selectedConversation.id] ?? selectedConversation.slaPaused;
   const selectedMessages =
     selectedConversation.id === "mariana-alves"
@@ -1190,6 +1210,12 @@ export function MonitorPage({
               key={selectedConversation.id}
               contactId={selectedConversation.id}
               contactName={selectedConversation.name}
+              messages={visibleMessages.map((message) => ({
+                author: message.author,
+                authorName: message.authorName,
+                body: message.body,
+              }))}
+              onCommercialStatusChange={handleCommercialStatusChange}
               onClose={() => setContactPanelOpen(false)}
               className={cn(
                 contactPanelOpen

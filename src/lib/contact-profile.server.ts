@@ -1,6 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import type { ContactProfile } from "@/lib/contact-profile";
+import {
+  contactAIAnalysisSchema,
+  contactCommercialStatuses,
+  type ContactCommercialStatus,
+  type ContactProfile,
+} from "@/lib/contact-profile";
 import type { Database } from "@/integrations/supabase/types";
 
 export type ContactProfileClient = SupabaseClient<Database>;
@@ -34,6 +39,20 @@ function mapCustomField(field: ContactCustomFieldRow) {
   return { id: field.id, name: field.name, value: field.value };
 }
 
+function mapCommercialStatus(value: string | null): ContactCommercialStatus | null {
+  return contactCommercialStatuses.find((status) => status === value) ?? null;
+}
+
+function mapAIAnalysis(value: string | null) {
+  if (!value) return null;
+  try {
+    const parsed = contactAIAnalysisSchema.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readContactProfile(
   client: ContactProfileClient,
   contactId: string,
@@ -42,7 +61,7 @@ export async function readContactProfile(
     client
       .from("monitor_contact_details")
       .select(
-        "contact_id, origin_platform, origin_ad, origin_campaign, origin_ad_set, origin_url, entered_at, notes",
+        "contact_id, commercial_status, origin_platform, origin_ad, origin_campaign, origin_ad_set, origin_url, entered_at, notes, ai_analysis, ai_analyzed_at",
       )
       .eq("contact_id", contactId)
       .maybeSingle(),
@@ -63,6 +82,7 @@ export async function readContactProfile(
 
   return {
     contactId: details.contact_id,
+    commercialStatus: mapCommercialStatus(details.commercial_status),
     origin: {
       platform: details.origin_platform,
       ad: details.origin_ad,
@@ -73,6 +93,8 @@ export async function readContactProfile(
     },
     notes: details.notes,
     customFields: fieldsResult.data.map(mapCustomField),
+    aiAnalysis: mapAIAnalysis(details.ai_analysis),
+    aiAnalyzedAt: details.ai_analyzed_at,
   };
 }
 
@@ -89,6 +111,37 @@ export async function updateContactNotes(
     .single();
 
   if (error) throw new Error("Não foi possível salvar as observações.");
+}
+
+export async function updateContactCommercialStatus(
+  client: ContactProfileClient,
+  contactId: string,
+  commercialStatus: ContactCommercialStatus,
+) {
+  const { error } = await client
+    .from("monitor_contact_details")
+    .update({ commercial_status: commercialStatus, updated_at: new Date().toISOString() })
+    .eq("contact_id", contactId)
+    .select("contact_id")
+    .single();
+
+  if (error) throw new Error("Não foi possível salvar a situação do cliente.");
+}
+
+export async function updateContactAIAnalysis(
+  client: ContactProfileClient,
+  contactId: string,
+  analysis: string,
+  analyzedAt: string,
+) {
+  const { error } = await client
+    .from("monitor_contact_details")
+    .update({ ai_analysis: analysis, ai_analyzed_at: analyzedAt, updated_at: analyzedAt })
+    .eq("contact_id", contactId)
+    .select("contact_id")
+    .single();
+
+  if (error) throw new Error("Não foi possível salvar a análise do contato.");
 }
 
 export async function createContactCustomField(

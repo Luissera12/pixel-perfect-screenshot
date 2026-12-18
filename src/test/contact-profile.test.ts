@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   createContactCustomField,
   deleteContactCustomField,
+  updateContactAIAnalysis,
+  updateContactCommercialStatus,
   updateContactCustomField,
   updateContactNotes,
   type ContactProfileClient,
@@ -62,6 +64,39 @@ describe("Monitor contact profile persistence", () => {
       "origin_platform",
     );
     expect(calls).toContainEqual({ method: "eq", args: ["contact_id", "mariana-alves"] });
+  });
+
+  it("updates only the commercial status of the selected contact", async () => {
+    const { client, calls } = createRecordingClient();
+
+    await updateContactCommercialStatus(client, "carlos-mendes", "Em avaliação");
+
+    const update = calls.find((call) => call.method === "update");
+    expect(update?.args[0]).toEqual({
+      commercial_status: "Em avaliação",
+      updated_at: expect.any(String),
+    });
+    expect(Object.keys(update?.args[0] as Record<string, unknown>)).not.toContain("notes");
+    expect(calls).toContainEqual({ method: "eq", args: ["contact_id", "carlos-mendes"] });
+  });
+
+  it("stores a generated analysis only on the selected contact", async () => {
+    const { client, calls } = createRecordingClient();
+    const analysis = JSON.stringify({
+      summary: "Cliente demonstrou interesse no plano para equipes.",
+      signals: ["Solicitou detalhes sobre o funcionamento do plano."],
+      nextStep: "Apresentar as condições do plano para equipes.",
+    });
+
+    await updateContactAIAnalysis(client, "carlos-mendes", analysis, "2026-12-18T19:45:00.000Z");
+
+    const update = calls.find((call) => call.method === "update");
+    expect(update?.args[0]).toEqual({
+      ai_analysis: analysis,
+      ai_analyzed_at: "2026-12-18T19:45:00.000Z",
+      updated_at: "2026-12-18T19:45:00.000Z",
+    });
+    expect(calls).toContainEqual({ method: "eq", args: ["contact_id", "carlos-mendes"] });
   });
 
   it("creates a custom field attached to the selected contact", async () => {
