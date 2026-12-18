@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Monitor contact profiles
+
+- Persist Monitor contact details through the Lovable Cloud server functions in `src/lib/contact-profile.*`; keep origin data separate from manual notes and custom fields so automatic data cannot overwrite manual edits.

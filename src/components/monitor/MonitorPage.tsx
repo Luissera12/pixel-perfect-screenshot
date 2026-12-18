@@ -28,6 +28,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { ContactProfilePanel } from "@/components/monitor/ContactProfilePanel";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -591,6 +592,7 @@ export function MonitorPage({
   const [showEarlier, setShowEarlier] = useState(false);
   const [slaOverrides, setSlaOverrides] = useState<Record<string, boolean>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [contactPanelOpen, setContactPanelOpen] = useState(false);
 
   const query = search.q ?? "";
   const status = search.status ?? "all";
@@ -636,6 +638,7 @@ export function MonitorPage({
     setMobileDetail(true);
     setHistoryOpen(false);
     setShowEarlier(false);
+    setContactPanelOpen(false);
   };
 
   const loadMoreConversations = () => {
@@ -688,7 +691,7 @@ export function MonitorPage({
             </div>
           </div>
 
-          <section className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-2xl border bg-card shadow-panel lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+          <section className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-2xl border bg-card shadow-panel lg:grid-cols-[370px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)_320px] 2xl:grid-cols-[400px_minmax(0,1fr)_360px]">
             <aside
               className={cn(
                 "min-h-0 flex-col border-r bg-card lg:flex",
@@ -969,6 +972,15 @@ export function MonitorPage({
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="shrink-0 text-muted-foreground xl:hidden"
+                    aria-label="Abrir informações do contato"
+                    onClick={() => setContactPanelOpen(true)}
+                  >
+                    <UserRound />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="hidden shrink-0 text-muted-foreground sm:flex"
                     aria-label="Mais opções"
                   >
@@ -1164,6 +1176,28 @@ export function MonitorPage({
                 </div>
               </div>
             </section>
+
+            {contactPanelOpen ? (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="fixed inset-0 z-40 bg-foreground/20 xl:hidden"
+                onClick={() => setContactPanelOpen(false)}
+              />
+            ) : null}
+            <ContactProfilePanel
+              key={selectedConversation.id}
+              contactId={selectedConversation.id}
+              contactName={selectedConversation.name}
+              onClose={() => setContactPanelOpen(false)}
+              className={cn(
+                contactPanelOpen
+                  ? "fixed inset-y-0 right-0 z-50 flex w-[min(88vw,360px)] shadow-panel"
+                  : "hidden",
+                "xl:relative xl:inset-y-auto xl:right-auto xl:z-auto xl:flex xl:w-auto xl:shadow-none",
+              )}
+            />
           </section>
         </main>
       </div>
